@@ -417,11 +417,11 @@ nav.abajo button[aria-current="page"]{color:var(--celeste);font-weight:700}
 // La dirección del servidor vive en config.js (se puede cambiar desde la página de GitHub sin volver a armar la app)
 const API_URL = window.JC_API || '';
 const ENTORNO = 'PRUEBA';
-const PANTALLA = 9;
+const PANTALLA = 10;
 
 // ───────── utilidades ─────────
 const $ = id => document.getElementById(id);
-const NS = 'tc_' + ENTORNO + '_';
+const NS = 'jc_' + ENTORNO + '_';
 const guardar = (k, v) => { try { localStorage.setItem(NS + k, JSON.stringify(v)); } catch (e) {} };
 const leer = (k, def) => { try { const v = localStorage.getItem(NS + k); return v == null ? def : JSON.parse(v); } catch (e) { return def; } };
 const borrar = k => { try { localStorage.removeItem(NS + k); } catch (e) {} };
