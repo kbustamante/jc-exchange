@@ -3,15 +3,15 @@
  * Este mismo archivo lo usan la pantalla (index.html), el servidor (Apps Script) y las pruebas (test/).
  * Si cambia una fórmula, se cambia aquí y se corre `cd test && npm test`.
  *
- * Reglas confirmadas por Willi (ver docs/REGLAS_NEGOCIO.md):
+ * Reglas confirmadas por el dueño (ver docs/REGLAS_NEGOCIO.md):
  *  - Tasa Binance (tB) = precio USDT en pesos ÷ precio USDT en bolívares. Se usa completa, sin redondear.
- *  - Colombia → Venezuela: Willi escribe la tasa diaria (tD). bolívares = pesos ÷ tD; pesos = bolívares × tD.
+ *  - Colombia → Venezuela: El dueño escribe la tasa diaria (tD). bolívares = pesos ÷ tD; pesos = bolívares × tD.
  *    % ganancia = 1 − tB ÷ tD. Tasa sugerida = tB ÷ (1 − margen)  (o tB × (1 + pago móvil) ÷ (1 − margen) con "10 % limpio").
  *  - Venezuela → Colombia: tasa = tB − descuento (0,30). pesos = bolívares × tasa; bolívares = pesos ÷ tasa.
- *  - Toda tasa que calcula la app se redondea a 2 decimales A FAVOR DE WILLI: Colombia → Venezuela hacia arriba,
+ *  - Toda tasa que calcula la app se redondea a 2 decimales A FAVOR DEL NEGOCIO: Colombia → Venezuela hacia arriba,
  *    Venezuela → Colombia hacia abajo (configurable). La tarjeta muestra esa tasa y el cálculo usa esa misma tasa.
  *  - Monto en dólares BCV: bolívares = dólares × dólar BCV, y de ahí sigue el cálculo normal.
- *  - La ganancia SOLO la ve Willi. Nunca va en la tarjeta ni en el texto del mensaje.
+ *  - La ganancia SOLO la ve el dueño. Nunca va en la tarjeta ni en el texto del mensaje.
  */
 (function (raiz) {
   'use strict';
@@ -31,7 +31,7 @@
   const r0 = x => redondear(x, 'normal', 0);
 
   /**
-   * Lee un número escrito a la venezolana o a la gringa (Willi usa las dos en su Excel).
+   * Lee un número escrito a la venezolana o a la gringa (el dueño usa las dos en su Excel).
    * Regla, en este orden:
    *  1. Si tiene punto y coma, el separador que va de ÚLTIMO es el decimal:
    *     "16.393,44" → 16393,44 · "1,070.00" → 1070 · "1.070,00" → 1070
@@ -87,11 +87,11 @@
 
   const AJUSTES_BASE = {
     margen: 0.10,            // margen objetivo
-    pagoMovil: 0.003,        // 0,3 % de los bolívares transferidos (lo absorbe Willi)
+    pagoMovil: 0.003,        // 0,3 % de los bolívares transferidos (lo absorbe el dueño)
     limpio: false,           // "10 % limpio": la sugerida cubre también el pago móvil
     descuentoVeCo: 0.30,     // tasa Venezuela → Colombia = tB − descuento
-    redondeoCoVe: 'arriba',  // a favor de Willi
-    redondeoVeCo: 'abajo'    // a favor de Willi
+    redondeoCoVe: 'arriba',  // a favor del negocio
+    redondeoVeCo: 'abajo'    // a favor del negocio
   };
   function ajustes(a) { return Object.assign({}, AJUSTES_BASE, a || {}); }
 
@@ -113,7 +113,7 @@
     return { exacta, tasa: redondear(exacta, a.redondeoCoVe, 2) };
   }
 
-  /** Tasa Venezuela → Colombia: tB − descuento, redondeada a favor de Willi. */
+  /** Tasa Venezuela → Colombia: tB − descuento, redondeada a favor del negocio. */
   function tasaVeCo(tB, a) {
     a = ajustes(a);
     const exacta = tB - a.descuentoVeCo;
@@ -190,7 +190,7 @@
 
     let ganancia, gananciaPct, pagoMovilBs = 0, pagoMovilPesos = 0, gananciaReal, gananciaRealPct;
     if (p.direccion === 'VE-CO') {
-      // Willi recibe bolívares, los cambia a USDT y a pesos (bolívares × tB) y entrega bolívares × tasa
+      // El dueño recibe bolívares, los cambia a USDT y a pesos (bolívares × tB) y entrega bolívares × tasa
       ganancia = bs * (tB - tasaUsada);
       gananciaPct = ganancia / (bs * tB);
       gananciaReal = ganancia; gananciaRealPct = gananciaPct; // aquí no aplica el pago móvil
@@ -324,7 +324,7 @@
   // Del cliente solo se guarda un nombre o apodo. Ni cédulas, ni cuentas, ni teléfonos:
   // por eso el nombre y la nota no aceptan números largos.
   const ESTADOS = ['Cotizada', 'Procesada', 'Cancelada'];
-  // Por dónde le entró la plata a Willi (sirve para cuadrar la caja). Es solo el medio, nunca el número de cuenta.
+  // Por dónde le entró la plata al dueño (sirve para cuadrar la caja). Es solo el medio, nunca el número de cuenta.
   const FORMAS_PAGO = ['Nequi', 'Bancolombia', 'Daviplata', 'Efectivo', 'Pago móvil', 'Transferencia', 'Binance', 'Otro'];
   function tieneNumeroLargo(txt) { return /\d{5,}/.test(String(txt || '').replace(/[\s.\-_/]/g, '')); }
   /** Devuelve { ok, valor } o { ok:false, error }. */
@@ -367,8 +367,8 @@
     return r;
   }
 
-  // ───────── Cuentas de Willi (V4) ─────────
-  // Son las cuentas DEL NEGOCIO donde los clientes le pagan a Willi (no datos de clientes).
+  // ───────── Cuentas del negocio (V4) ─────────
+  // Son las cuentas DEL NEGOCIO donde los clientes le pagan al dueño (no datos de clientes).
   // Se mandan en imagen o como texto, porque los clientes siempre las piden de nuevo.
   const PAISES = ['Colombia', 'Venezuela'];
   const TIPOS_CUENTA = ['Ahorros', 'Corriente', 'Nequi', 'Daviplata', 'Pago móvil', 'Otro'];

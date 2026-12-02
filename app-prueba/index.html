@@ -553,7 +553,7 @@ function salirLocal() {
 }
 
 // ───────── V2: "Entendí: …" bajo cada número y confirmación de valores raros ─────────
-// Willi escribe a veces a la gringa ("1,070.00"): bajo cada campo se ve cómo lo leyó la app.
+// El dueño escribe a veces a la gringa ("1,070.00"): bajo cada campo se ve cómo lo leyó la app.
 function entendi(id, decimales, avisoRango) {
   const input = $(id); if (!input) return;
   let s = document.getElementById('ent-' + id);
@@ -662,7 +662,7 @@ function pintarCalc() {
     el('div', { class: 'alto' }, el('span', {}, t.grande.etiqueta), el('span', { class: 'grande' }, t.grande.valor + ' ', el('small', {}, nombreUni(t.grande.unidad)))),
     ...t.filas.map(f => filaRes(f.etiqueta, f.valor.replace(/ Bs$/, ' bolívares'), f.fuerte))
   );
-  // ganancia (solo Willi)
+  // ganancia (solo el dueño)
   const g = $('ganancia'); g.textContent = '';
   g.append(
     el('div', { class: 'dos' },
@@ -833,7 +833,7 @@ async function compartirImagen(l, que) {
   const datos = { files: [l.archivo] };
   if (navigator.canShare && navigator.canShare(datos)) {
     try { await navigator.share(datos); return; }
-    catch (e) { if (e.name === 'AbortError') return; } // Willi cerró el menú: no se hace nada
+    catch (e) { if (e.name === 'AbortError') return; } // El dueño cerró el menú: no se hace nada
   }
   if (puedeCopiarImagen()) {
     try {
@@ -864,7 +864,7 @@ $('btnCopiar').addEventListener('click', async () => {
 });
 
 // ───────── registro de operaciones (V3) ─────────
-// Al enviar la tarjeta (o copiar el texto) la operación queda "Cotizada". Willi la marca "Procesada" o "Cancelada" en Registro.
+// Al enviar la tarjeta (o copiar el texto) la operación queda "Cotizada". El dueño la marca "Procesada" o "Cancelada" en Registro.
 // Del cliente solo el nombre o apodo: nada de cédulas, cuentas ni teléfonos.
 const nuevoId = () => 'op_' + Array.from(crypto.getRandomValues(new Uint8Array(9)), b => 'abcdefghijkmnpqrstuvwxyz23456789'[b % 32]).join('');
 let ultimoEnvio = { clave: null, id: null, cliente: '' };
@@ -995,7 +995,7 @@ function editarOp(o, estadoNuevo) {
   $('velo').classList.remove('oculto'); (estadoNuevo ? sP : iC).focus();
 }
 
-// ───────── cuentas de Willi (V4) ─────────
+// ───────── cuentas del negocio (V4) ─────────
 // Son las cuentas DEL NEGOCIO donde le pagan los clientes (no datos de clientes). Se mandan en imagen o se copian.
 let PAIS = leer('pais', 'Colombia');
 function cuentasDe(p) { return ((S.datos && S.datos.cuentas) || []).filter(c => c.pais === p); }
