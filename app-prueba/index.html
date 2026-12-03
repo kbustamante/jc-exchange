@@ -193,15 +193,17 @@ nav.abajo button[aria-current="page"]{color:var(--celeste);font-weight:700}
     <div id="avisosCalc" style="display:flex;flex-direction:column;gap:10px"></div>
     <div class="grupo">
       <span class="etq" id="lDir">Dirección del envío</span>
-      <div class="seg fondo" style="grid-template-columns:repeat(2,minmax(0,1fr))" role="group" aria-labelledby="lDir" id="segDir">
+      <div class="seg" style="grid-template-columns:repeat(2,minmax(0,1fr))" role="group" aria-labelledby="lDir" id="segDir">
         <button data-v="CO-VE">Colombia → Venezuela</button>
         <button data-v="VE-CO">Venezuela → Colombia</button>
+        <button data-v="PE-VE">Perú → Venezuela</button>
+        <button data-v="VE-PE">Venezuela → Perú</button>
       </div>
     </div>
     <div class="grupo">
       <span class="etq" id="lEn">Monto que escribo en</span>
       <div class="seg" style="grid-template-columns:repeat(3,minmax(0,1fr))" role="group" aria-labelledby="lEn" id="segEn">
-        <button data-v="pesos">Pesos</button>
+        <button data-v="local" id="btnEnLocal">Pesos</button>
         <button data-v="bolivares">Bolívares</button>
         <button data-v="dolares">Dólares BCV</button>
       </div>
@@ -210,14 +212,6 @@ nav.abajo button[aria-current="page"]{color:var(--celeste);font-weight:700}
         <input id="monto" inputmode="decimal" autocomplete="off" placeholder="0">
         <span class="uni" id="montoUni">pesos</span>
       </label>
-    </div>
-    <div class="grupo">
-      <span class="etq" id="lRef">Equivalencia en el mensaje</span>
-      <div class="seg" style="grid-template-columns:repeat(3,minmax(0,1fr))" role="group" aria-labelledby="lRef" id="segRef">
-        <button data-v="usd_bcv">$ BCV</button>
-        <button data-v="eur_bcv">€ BCV</button>
-        <button data-v="usd_binance">$ Binance</button>
-      </div>
     </div>
     <label class="grupo" for="cliente">
       <span class="etq">Cliente (nombre o apodo, opcional) · se guarda en el Registro al enviar</span>
@@ -263,9 +257,10 @@ nav.abajo button[aria-current="page"]{color:var(--celeste);font-weight:700}
       <button class="btn chico cel" id="btnNuevaCuenta">＋ Agregar</button>
     </header>
     <span class="nota">Tus cuentas para que te paguen. Mándalas con un toque cuando te las pidan.</span>
-    <div class="seg fondo" style="grid-template-columns:repeat(2,minmax(0,1fr))" role="group" aria-label="País" id="segPais">
+    <div class="seg fondo" style="grid-template-columns:repeat(3,minmax(0,1fr))" role="group" aria-label="País" id="segPais">
       <button data-v="Colombia">Colombia</button>
       <button data-v="Venezuela">Venezuela</button>
+      <button data-v="Perú">Perú</button>
     </div>
     <div id="cuentasAviso"></div>
     <div class="dos" id="cuentasTodas">
@@ -306,43 +301,22 @@ nav.abajo button[aria-current="page"]{color:var(--celeste);font-weight:700}
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>
         </button>
       </div>
-      <label class="grupo"><span class="etq">Precio en pesos</span>
-        <span class="mini"><input id="inUsdtPesos" inputmode="decimal" autocomplete="off"><span class="fuente" id="fPesos"></span></span>
-      </label>
-      <label class="grupo"><span class="etq">Precio en bolívares</span>
-        <span class="mini"><input id="inUsdtBs" inputmode="decimal" autocomplete="off"><span class="fuente" id="fBs"></span></span>
-      </label>
+      <h2 style="font-size:13px;color:var(--gris)">PESOS</h2>
+      <label class="grupo"><span class="etq">Comprar · para enviar a Venezuela</span><span class="mini"><input id="in_usdtPesos" inputmode="decimal" autocomplete="off"><span class="fuente" id="f_usdtPesos"></span></span></label>
+      <label class="grupo"><span class="etq">Venta · para enviar a Colombia</span><span class="mini"><input id="in_usdtPesosVenta" inputmode="decimal" autocomplete="off"><span class="fuente" id="f_usdtPesosVenta"></span></span></label>
+      <h2 style="font-size:13px;color:var(--gris)">SOLES</h2>
+      <label class="grupo"><span class="etq">Comprar · para enviar a Venezuela</span><span class="mini"><input id="in_usdtSolesCompra" inputmode="decimal" autocomplete="off"><span class="fuente" id="f_usdtSolesCompra"></span></span></label>
+      <label class="grupo"><span class="etq">Venta · para enviar a Perú</span><span class="mini"><input id="in_usdtSolesVenta" inputmode="decimal" autocomplete="off"><span class="fuente" id="f_usdtSolesVenta"></span></span></label>
+      <h2 style="font-size:13px;color:var(--gris)">BOLÍVARES</h2>
+      <label class="grupo"><span class="etq">Venta · cuando envían a Venezuela</span><span class="mini"><input id="in_usdtBolivares" inputmode="decimal" autocomplete="off"><span class="fuente" id="f_usdtBolivares"></span></span></label>
+      <label class="grupo"><span class="etq">Compra · cuando envían desde Venezuela</span><span class="mini"><input id="in_usdtBsCompra" inputmode="decimal" autocomplete="off"><span class="fuente" id="f_usdtBsCompra"></span></span></label>
+      <span class="nota">En Binance: 3.er anuncio de comerciante verificado. Filtros: 300.000 pesos (Bancolombia y Nequi), 100 soles (banco de Perú) y 20.000 bolívares (Provincial).</span>
       <span class="nota" id="binanceDecia"></span>
-      <div class="entre" style="border-top:1px solid var(--linea);padding-top:12px">
-        <span style="font-size:14px;color:var(--suave)">Tasa Binance</span>
-        <span style="font-family:var(--num);font-size:22px;font-weight:700" id="tbVivo">—</span>
-      </div>
     </section>
 
-    <section class="caja roja" aria-labelledby="hDiaria">
-      <h2 id="hDiaria">Tasa diaria · Colombia → Venezuela</h2>
-      <label for="inDiaria" class="sr">Tasa diaria</label>
-      <input id="inDiaria" class="tasa-grande" inputmode="decimal" autocomplete="off">
-      <div class="entre">
-        <span style="font-size:14px;color:var(--suave)">Ganancia con esta tasa</span>
-        <span style="font-size:18px;font-weight:700;color:var(--celeste)" id="pctVivo">—</span>
-      </div>
-      <div class="entre cuadro" style="flex-direction:row">
-        <div style="display:flex;flex-direction:column;gap:2px">
-          <span class="etq" id="sugEtq">Sugerida</span>
-          <span class="v" id="sugVivo" style="font-size:20px">—</span>
-        </div>
-        <button class="btn chico cel" id="btnUsarSug">Usar</button>
-      </div>
-      <span class="nota" id="sugNota"></span>
-    </section>
-
-    <section class="caja entre" style="flex-direction:row" aria-labelledby="hVeCo">
-      <div style="display:flex;flex-direction:column;gap:2px">
-        <h2 id="hVeCo">Venezuela → Colombia</h2>
-        <span class="nota" id="vecoNota"></span>
-      </div>
-      <span style="font-family:var(--num);font-size:22px;font-weight:700" id="vecoVivo">—</span>
+    <section class="lista" aria-label="Tasas del día calculadas">
+      <h2>TASAS DEL DÍA (BOLÍVARES POR 1 PESO O 1 SOL)</h2>
+      <div id="tasasVivo"></div>
     </section>
 
     <button class="btn prin" id="btnGuardarTasas">Guardar tasas de hoy</button>
@@ -352,18 +326,12 @@ nav.abajo button[aria-current="page"]{color:var(--celeste);font-weight:700}
   <main id="vAjustes" class="oculto" aria-labelledby="tAjustes">
     <h1 id="tAjustes">Ajustes</h1>
     <section class="lista">
-      <h2>GANANCIA Y COSTOS</h2>
-      <div class="item"><label for="aMargen">Margen objetivo</label><span style="display:flex;align-items:center;gap:6px"><input id="aMargen" class="num-in" inputmode="decimal"><span style="color:var(--gris)">%</span></span></div>
-      <div class="item"><label for="aPm">Comisión pago móvil</label><span style="display:flex;align-items:center;gap:6px"><input id="aPm" class="num-in" inputmode="decimal"><span style="color:var(--gris)">%</span></span></div>
-      <div class="item"><span class="d"><label for="aLimpio">“10 % limpio”</label><small>La tasa sugerida cubre también el pago móvil</small></span><input type="checkbox" role="switch" class="sw" id="aLimpio"></div>
-      <div class="item"><span class="d"><label for="aDesc">Descuento Venezuela → Colombia</label><small>Se resta a la tasa Binance</small></span><input id="aDesc" class="num-in" inputmode="decimal"></div>
-    </section>
-    <section class="lista">
-      <h2>REDONDEO DE TASAS (2 DECIMALES)</h2>
-      <div class="item"><span class="d"><label for="aRedCo">Colombia → Venezuela</label><small>Tasa sugerida</small></span>
-        <select id="aRedCo" class="num-in"><option value="arriba">Hacia arriba</option><option value="abajo">Hacia abajo</option><option value="normal">Normal</option></select></div>
-      <div class="item"><span class="d"><label for="aRedVe">Venezuela → Colombia</label><small>Tasa del envío inverso</small></span>
-        <select id="aRedVe" class="num-in"><option value="abajo">Hacia abajo</option><option value="arriba">Hacia arriba</option><option value="normal">Normal</option></select></div>
+      <h2>PORCENTAJES Y COSTOS</h2>
+      <div class="item"><span class="d"><label for="a_pctCoVe">Colombia → Venezuela</label><small>Se resta</small></span><span style="display:flex;align-items:center;gap:6px"><input id="a_pctCoVe" class="num-in" inputmode="decimal"><span style="color:var(--gris)">%</span></span></div>
+      <div class="item"><span class="d"><label for="a_pctVeCo">Venezuela → Colombia</label><small>Se suma</small></span><span style="display:flex;align-items:center;gap:6px"><input id="a_pctVeCo" class="num-in" inputmode="decimal"><span style="color:var(--gris)">%</span></span></div>
+      <div class="item"><span class="d"><label for="a_pctPeVe">Perú → Venezuela</label><small>Se resta</small></span><span style="display:flex;align-items:center;gap:6px"><input id="a_pctPeVe" class="num-in" inputmode="decimal"><span style="color:var(--gris)">%</span></span></div>
+      <div class="item"><span class="d"><label for="a_pctVePe">Venezuela → Perú</label><small>Se suma</small></span><span style="display:flex;align-items:center;gap:6px"><input id="a_pctVePe" class="num-in" inputmode="decimal"><span style="color:var(--gris)">%</span></span></div>
+      <div class="item"><span class="d"><label for="a_pagoMovil">Comisión pago móvil</label><small>Ya va incluida en tu porcentaje</small></span><span style="display:flex;align-items:center;gap:6px"><input id="a_pagoMovil" class="num-in" inputmode="decimal"><span style="color:var(--gris)">%</span></span></div>
     </section>
     <section class="lista">
       <h2>TASAS AUTOMÁTICAS</h2>
@@ -417,7 +385,7 @@ nav.abajo button[aria-current="page"]{color:var(--celeste);font-weight:700}
 // La dirección del servidor vive en config.js (se puede cambiar desde la página de GitHub sin volver a armar la app)
 const API_URL = window.JC_API || '';
 const ENTORNO = 'PRUEBA';
-const PANTALLA = 10;
+const PANTALLA = 11;
 
 // ───────── utilidades ─────────
 const $ = id => document.getElementById(id);
@@ -442,7 +410,7 @@ const num = v => F.leerNumero(v);
 const S = {
   token: leer('token', null),
   datos: leer('datos', null),
-  ui: Object.assign({ dir: 'CO-VE', en: 'pesos', ref: 'usd_bcv' }, leer('ui', {})),
+  ui: Object.assign({ dir: 'CO-VE', en: 'local' }, leer('ui', {})),
   verGanancia: false, // siempre arranca oculta
   pin: ''
 };
@@ -481,13 +449,22 @@ const hoyLocal = () => { const d = new Date(), p = n => String(n).padStart(2, '0
 function hoy() { return (S.datos && S.datos.hoy) || hoyLocal(); }
 function negocio() { return (S.datos && S.datos.negocio) || { nombre: 'Soluciones JC', frase: 'Exchange & Servicios', logo: '' }; }
 function ajustes() { return (S.datos && S.datos.ajustes) || F.ajustes(); }
+const CLAVES = Object.keys(F.PRECIOS);
 function tasasCalc() {
-  const t = (S.datos && S.datos.tasas) || {}, v = x => x && x.valor;
-  return { usdtPesos: v(t.usdtPesos), usdtBolivares: v(t.usdtBolivares), tasaDiaria: v(t.tasaDiaria), dolarBcv: v(t.dolarBcv), euroBcv: v(t.euroBcv) };
+  const t = (S.datos && S.datos.tasas) || {}, o = {};
+  CLAVES.concat(['dolarBcv', 'euroBcv']).forEach(k => { o[k] = t[k] && t[k].valor; });
+  return o;
 }
+/** La pantalla nueva necesita el servidor 5 (cuatro sentidos). */
+const servidorViejo = () => !!(S.datos && S.datos.version < 5);
+if (S.ui.en !== 'bolivares' && S.ui.en !== 'dolares') S.ui.en = 'local';
+if (!F.DIRECCIONES[S.ui.dir]) S.ui.dir = 'CO-VE';
 function calculo() {
-  return F.calcular({ direccion: S.ui.dir, montoEn: S.ui.en, monto: num($('monto').value), referencia: S.ui.ref, tasas: tasasCalc(), ajustes: ajustes() });
+  if (servidorViejo()) return { ok: false, error: 'Falta actualizar el servidor a la versión 5' };
+  return F.calcular({ direccion: S.ui.dir, montoEn: S.ui.en, monto: num($('monto').value), tasas: tasasCalc(), ajustes: ajustes() });
 }
+const monedaDir = () => F.DIRECCIONES[S.ui.dir].moneda;
+const decMonto = () => (S.ui.en === 'local' && monedaDir() === 'pesos' ? 0 : 2);
 
 // ───────── navegación ─────────
 const VISTAS = ['vPin', 'vCalc', 'vRegistro', 'vCuentas', 'vTasas', 'vAjustes'];
@@ -572,18 +549,13 @@ function entendi(id, decimales, avisoRango) {
   const aviso = avisoRango ? avisoRango(n) : null;
   if (aviso) s.append(el('span', { class: 'ojo-rango' }, ' · ' + aviso));
 }
-const decTasa = n => (Math.round(n * 100) === n * 100 ? 2 : 4);
-function ultimos() {
-  const t = (S.datos && S.datos.tasas) || {}, v = x => x ? x.valor : null;
-  return { usdtPesos: v(t.usdtPesos), usdtBolivares: v(t.usdtBolivares), tasaDiaria: v(t.tasaDiaria), dolarBcv: v(t.dolarBcv), euroBcv: v(t.euroBcv) };
-}
+function ultimos() { return tasasCalc(); }
 /** Aviso corto si el valor se sale del rango de sentido común (el mismo que revisa el servidor). */
 function rangoCampo(campo) {
   return n => {
     const nuevos = {}; nuevos[campo] = n;
-    if (campo === 'tasaDiaria') { nuevos.usdtPesos = num($('inUsdtPesos').value); nuevos.usdtBolivares = num($('inUsdtBs').value); }
     const a = F.revisarRangos(nuevos, ultimos()).find(x => x.campo === campo);
-    return a ? (campo === 'tasaDiaria' ? 'muy lejos de la tasa Binance' : 'muy distinto al último (' + F.formato(a.anterior, 2) + ')') : null;
+    return a ? 'muy distinto al último (' + F.formato(a.anterior, 2) + ')' : null;
   };
 }
 /** Llama al servidor y, si un valor se sale del rango, pregunta "¿Seguro?" antes de reenviarlo confirmado. */
@@ -605,42 +577,40 @@ function enlazarSeg(segId, clave) {
     S.ui[clave] = b.dataset.v; guardar('ui', S.ui); pintarCalc();
   }));
 }
-enlazarSeg('segDir', 'dir'); enlazarSeg('segEn', 'en'); enlazarSeg('segRef', 'ref');
+enlazarSeg('segEn', 'en');
+document.querySelectorAll('#segDir button').forEach(b => b.addEventListener('click', () => {
+  // de pesos a soles se borra el número, para no confundir monedas
+  if (S.ui.en === 'local' && F.DIRECCIONES[b.dataset.v].moneda !== monedaDir()) $('monto').value = '';
+  S.ui.dir = b.dataset.v; guardar('ui', S.ui); pintarCalc();
+}));
 $('monto').addEventListener('input', () => pintarCalc());
-function entendiMonto() { entendi('monto', S.ui.en === 'pesos' ? 0 : 2); }
+function entendiMonto() { entendi('monto', decMonto()); }
 $('monto').addEventListener('blur', () => {
   const n = num($('monto').value);
-  if (n > 0) $('monto').value = S.ui.en === 'pesos' ? F.pesos(n) : F.formato(n, 2);
+  if (n > 0) $('monto').value = F.formato(n, decMonto());
 });
 
 function filaRes(etq, val, fuerte) { return el('div', { class: 'fila' + (fuerte ? ' fuerte' : '') }, el('span', {}, etq), el('span', {}, val)); }
 
 function avisosComunes(cont, enTasas) {
   cont.textContent = '';
-  const t = (S.datos && S.datos.tasas) || {}, a = ajustes(), tc = tasasCalc();
-  const tB = F.tasaBinance(tc.usdtPesos, tc.usdtBolivares);
-  const av = tB > 0 && tc.tasaDiaria > 0 ? F.avisoMargen(tB, tc.tasaDiaria, a) : null;
-  if (av && (enTasas || S.ui.dir === 'CO-VE')) {
-    const b = el('button', { class: 'btn chico prin', style: 'min-height:44px;font-size:14px' }, 'Usar ' + F.tasa(av.sugerida));
-    b.addEventListener('click', () => guardarTasas({ tasaDiaria: av.sugerida }));
-    cont.append(el('div', { class: 'aviso rojo', role: 'alert' },
-      el('b', {}, 'Tu tasa quedó por debajo del ' + F.formato(a.margen * 100, 0) + ' %' + (a.limpio ? ' limpio' : '')),
-      el('span', {}, 'Binance cambió: con ' + F.tasa(tc.tasaDiaria) + ' ahora ganas ' + F.porcentaje(av.margen) + '. Para volver al ' + F.formato(a.margen * 100, 0) + ' % la tasa debe ser ' + F.tasa(av.sugerida) + '.'),
-      b));
-  }
-  if (t.tasaDiaria && !t.tasaDiaria.deHoy) cont.append(el('div', { class: 'aviso gris', role: 'status' }, el('b', {}, 'Todavía no guardas la tasa de hoy'), el('span', {}, 'La calculadora usa la del ' + F.fechaLarga(t.tasaDiaria.fecha) + ' (' + F.tasa(t.tasaDiaria.valor) + ') hasta que la guardes.')));
-  if (!t.tasaDiaria && S.datos) cont.append(el('div', { class: 'aviso gris', role: 'status' }, el('b', {}, 'Falta la tasa diaria'), el('span', {}, 'Escríbela en Tasas para poder calcular.')));
-  if (enTasas && t.usdtPesos && !t.usdtPesos.deHoy) cont.append(el('div', { class: 'aviso gris', role: 'status' }, el('b', {}, 'Los precios de Binance no son de hoy'), el('span', {}, 'Son del ' + F.fechaLarga(t.usdtPesos.fecha) + '. Escríbelos a mano si cambiaron.')));
-  if (t.dolarBcv && !t.dolarBcv.deHoy) cont.append(el('div', { class: 'aviso gris', role: 'status' }, el('b', {}, 'El dólar BCV no es de hoy'), el('span', {}, 'Se usa el del ' + F.fechaLarga(t.dolarBcv.fecha) + '. Puedes escribirlo a mano en Tasas.')));
+  const t = (S.datos && S.datos.tasas) || {};
+  const aviso = (b, txt) => cont.append(el('div', { class: 'aviso gris', role: 'status' }, el('b', {}, b), el('span', {}, txt)));
+  if (servidorViejo()) return aviso('Falta actualizar el servidor', 'Pega los archivos nuevos en Apps Script y publica una versión nueva.');
+  const d = F.DIRECCIONES[S.ui.dir];
+  const usados = enTasas ? CLAVES : [d.precio, d.precioBs];
+  if (S.datos && usados.some(k => t[k] && !t[k].deHoy)) aviso('Hay precios de Binance que no son de hoy', 'Revísalos en Tasas antes de cotizar.');
+  if ((enTasas || S.ui.en === 'dolares') && t.dolarBcv && !t.dolarBcv.deHoy) aviso('El dólar BCV no es de hoy', 'Se usa el del ' + F.fechaLarga(t.dolarBcv.fecha) + '. Puedes escribirlo a mano en Tasas.');
 }
 
 function pintarCalc() {
   const neg = negocio();
   $('calcNombre').textContent = neg.nombre;
-  const tc = tasasCalc();
-  $('calcSub').textContent = F.fechaLarga(hoy()) + (tc.tasaDiaria ? ' · Tasa ' + F.tasa(tc.tasaDiaria) : '');
-  marcar('segDir', S.ui.dir); marcar('segEn', S.ui.en); marcar('segRef', S.ui.ref);
-  $('montoUni').textContent = S.ui.en === 'pesos' ? 'pesos' : S.ui.en === 'bolivares' ? 'bolívares' : 'dólares';
+  const x = F.tasaDe(S.ui.dir, tasasCalc(), ajustes());
+  $('calcSub').textContent = F.fechaLarga(hoy()) + (x.ok ? ' · Tasa ' + F.formato(x.tasa, x.dec) : '');
+  marcar('segDir', S.ui.dir); marcar('segEn', S.ui.en);
+  $('btnEnLocal').textContent = monedaDir() === 'soles' ? 'Soles' : 'Pesos';
+  $('montoUni').textContent = S.ui.en === 'local' ? monedaDir() : S.ui.en === 'bolivares' ? 'bolívares' : 'dólares';
   avisosComunes($('avisosCalc'), false);
   entendiMonto();
   const r = calculo(), box = $('resultado');
@@ -664,13 +634,12 @@ function pintarCalc() {
   );
   // ganancia (solo el dueño)
   const g = $('ganancia'); g.textContent = '';
+  const bloque = (etq, v, p) => el('div', { class: 'g' }, el('div', { class: 'etq' }, etq), el('div', { class: 'v' }, F.local(v, r.moneda) + ' ', el('small', {}, r.moneda)), el('div', { class: 'p' }, F.porcentaje(p)));
   g.append(
-    el('div', { class: 'dos' },
-      el('div', { class: 'g' }, el('div', { class: 'etq' }, 'Ganancia'), el('div', { class: 'v' }, F.pesos(r.ganancia) + ' ', el('small', {}, 'pesos')), el('div', { class: 'p' }, F.porcentaje(r.gananciaPct))),
-      el('div', { class: 'g' }, el('div', { class: 'etq' }, 'Ganancia real'), el('div', { class: 'v' }, F.pesos(r.gananciaReal) + ' ', el('small', {}, 'pesos')), el('div', { class: 'p' }, F.porcentaje(r.gananciaRealPct)))),
-    el('div', { class: 'nota' }, (r.direccion === 'CO-VE'
-      ? 'Pago móvil ' + F.formato(ajustes().pagoMovil * 100, 1) + ' %: ' + F.bolivares(r.pagoMovilBs) + ' bolívares ≈ ' + F.pesos(r.pagoMovilPesos) + ' pesos'
-      : 'Sin pago móvil en este sentido') + ' · Tasa Binance ' + F.tasa(r.tB, 4)));
+    el('div', { class: 'dos' }, bloque('Ganancia', r.ganancia, r.gananciaPct), bloque('Ganancia real', r.gananciaReal, r.gananciaRealPct)),
+    el('div', { class: 'nota' }, (F.DIRECCIONES[r.direccion].haciaVe
+      ? 'Pago móvil ' + F.formato(ajustes().pagoMovil * 100, 1) + ' %: ' + F.bolivares(r.pagoMovilBs) + ' bolívares ≈ ' + F.local(r.pagoMovilLocal, r.moneda) + ' ' + r.moneda
+      : 'Sin pago móvil en este sentido') + ' · Binance sin ganancia: ' + F.formato(r.mercado, r.dec === 4 ? 4 : 2)));
   pintarOjo();
   prepararTarjeta();
 }
@@ -874,10 +843,9 @@ function revisarClienteCampo() {
   return true;
 }
 function payloadOperacion(id) {
-  const r = calculo(), eq = F.tarjeta(r, negocio(), hoy()).filas[2].valor;
+  const r = calculo();
   return { id, cliente: F.revisarCliente($('cliente').value).valor, nota: '', direccion: r.direccion, montoEn: r.montoEn,
-    pesos: r.pesos, bolivares: r.bolivares, tasa: r.tasa, tB: r.tB, referencia: S.ui.ref, equivalencia: eq,
-    ganancia: r.ganancia, gananciaReal: r.gananciaReal };
+    local: r.local, bolivares: r.bolivares, tasa: r.tasa, mercado: r.mercado, ganancia: r.ganancia, gananciaReal: r.gananciaReal };
 }
 function registrarEnvio() {
   const clave = claveTarjeta(), cliente = F.revisarCliente($('cliente').value).valor;
@@ -927,7 +895,11 @@ function pintarOjoReg() {
   b.innerHTML = $('btnOjo').innerHTML;
 }
 $('btnOjoReg').addEventListener('click', () => { S.verGanancia = !S.verGanancia; pintarOjo(); pintarOjoReg(); if (REG.datos) pintarRegistro(); });
-const flecha = d => d === 'VE-CO' ? 'Venezuela → Colombia' : 'Colombia → Venezuela';
+const flecha = F.flecha;
+const monedaDe = o => F.DIRECCIONES[o.direccion] ? F.DIRECCIONES[o.direccion].moneda : 'pesos';
+const montoOp = o => F.local(monedaDe(o) === 'soles' ? o.soles : o.pesos, monedaDe(o));
+const tasaOp = o => F.formato(o.tasa, F.DIRECCIONES[o.direccion] ? F.DIRECCIONES[o.direccion].dec : 4);
+const dosMonedas = (p, s) => [p || !s ? F.pesos(p) + ' pesos' : '', s ? F.formato(s, 2) + ' soles' : ''].filter(Boolean).join(' · ');
 function cifra(etq, val) { return el('div', { class: 'cifra' }, el('span', { class: 'etq' }, etq), el('span', { class: 'v' }, val)); }
 function pintarRegistro() {
   const d = REG.datos, r = d.resumen, box = $('regResumen');
@@ -937,11 +909,12 @@ function pintarRegistro() {
     el('div', { class: 'cifras' },
       cifra('Operaciones', String(r.procesadas)),
       cifra('Total pesos', F.pesos(r.pesos)),
+      cifra('Total soles', F.formato(r.soles, 2)),
       cifra('Total bolívares', F.bolivares(r.bolivares)),
-      cifra('Ganancia real', S.verGanancia ? F.pesos(r.gananciaReal) + ' pesos' : '•••')),
+      cifra('Ganancia real en pesos', S.verGanancia ? F.pesos(r.gananciaReal) : '•••'),
+      cifra('Ganancia real en soles', S.verGanancia ? F.formato(r.gananciaRealSoles, 2) : '•••')),
     el('div', {},
-      el('div', { class: 'fila-lista' }, el('span', {}, 'Colombia → Venezuela'), el('span', {}, r.porDireccion['CO-VE'].operaciones + ' · ' + F.pesos(r.porDireccion['CO-VE'].pesos) + ' pesos')),
-      el('div', { class: 'fila-lista' }, el('span', {}, 'Venezuela → Colombia'), el('span', {}, r.porDireccion['VE-CO'].operaciones + ' · ' + F.bolivares(r.porDireccion['VE-CO'].bolivares) + ' bolívares')),
+      ...Object.keys(F.DIRECCIONES).filter(k => r.porDireccion[k] && r.porDireccion[k].operaciones).map(k => el('div', { class: 'fila-lista' }, el('span', {}, flecha(k)), el('span', {}, r.porDireccion[k].operaciones + ' · ' + F.bolivares(r.porDireccion[k].bolivares) + ' bolívares'))),
       ...Object.keys(r.porPago).map(k => el('div', { class: 'fila-lista' }, el('span', {}, 'Entró por ' + k), el('span', {}, String(r.porPago[k]))))),
   );
   $('regPendientes').textContent = '';
@@ -952,7 +925,7 @@ function pintarRegistro() {
   const cl = $('regClientes'); cl.textContent = '';
   cl.classList.toggle('oculto', !r.clientes.length);
   if (r.clientes.length) cl.append(el('h2', {}, 'Mejores clientes'), ...r.clientes.slice(0, 8).map(c =>
-    el('div', { class: 'fila-lista' }, el('span', {}, c.cliente), el('span', {}, c.operaciones + (c.operaciones === 1 ? ' envío · ' : ' envíos · ') + F.pesos(c.pesos) + ' pesos'))));
+    el('div', { class: 'fila-lista' }, el('span', {}, c.cliente), el('span', {}, c.operaciones + (c.operaciones === 1 ? ' envío · ' : ' envíos · ') + dosMonedas(c.pesos, c.soles)))));
 }
 function tarjetaOp(o) {
   const cuando = REG.periodo === 'mes' ? F.fechaLarga(o.fecha).split(', ')[1] + ' ' + o.hora : o.hora;
@@ -967,8 +940,8 @@ function tarjetaOp(o) {
   return el('article', { class: 'op' },
     el('div', { class: 'l1' }, el('span', { class: 'cli' + (o.cliente ? '' : ' sin') }, o.cliente || 'Sin nombre'), el('span', { class: 'estado ' + o.estado }, o.estado)),
     el('div', { class: 'det' }, cuando + ' · ' + flecha(o.direccion)),
-    el('div', { class: 'det' }, el('b', {}, F.pesos(o.pesos)), ' pesos · ', el('b', {}, F.bolivares(o.bolivares)), ' bolívares · tasa ', el('b', {}, F.tasa(o.tasa))),
-    (o.pago || o.nota || S.verGanancia) ? el('div', { class: 'det' }, [o.pago ? 'Entró por ' + o.pago : '', o.nota, S.verGanancia ? 'Ganancia real ' + F.pesos(o.gananciaReal) + ' pesos' : ''].filter(Boolean).join(' · ')) : null,
+    el('div', { class: 'det' }, el('b', {}, montoOp(o)), ' ' + monedaDe(o) + ' · ', el('b', {}, F.bolivares(o.bolivares)), ' bolívares · tasa ', el('b', {}, tasaOp(o))),
+    (o.pago || o.nota || S.verGanancia) ? el('div', { class: 'det' }, [o.pago ? 'Entró por ' + o.pago : '', o.nota, S.verGanancia ? 'Ganancia real ' + F.local(o.gananciaReal, monedaDe(o)) + ' ' + monedaDe(o) : ''].filter(Boolean).join(' · ')) : null,
     acc);
 }
 function editarOp(o, estadoNuevo) {
@@ -986,7 +959,7 @@ function editarOp(o, estadoNuevo) {
     $('velo').classList.add('oculto'); anotarCliente(c.valor); toast('Operación guardada.'); abrirRegistro();
   }));
   cuerpo.append(
-    el('div', { class: 'nota' }, flecha(o.direccion) + ' · ' + F.pesos(o.pesos) + ' pesos · ' + F.bolivares(o.bolivares) + ' bolívares · tasa ' + F.tasa(o.tasa)),
+    el('div', { class: 'nota' }, flecha(o.direccion) + ' · ' + montoOp(o) + ' ' + monedaDe(o) + ' · ' + F.bolivares(o.bolivares) + ' bolívares · tasa ' + tasaOp(o)),
     el('label', { class: 'grupo', for: 'opCliente' }, el('span', { class: 'etq' }, 'Cliente (nombre o apodo)'), iC),
     el('label', { class: 'grupo', for: 'opPago' }, el('span', { class: 'etq' }, 'Por dónde entró la plata'), sP),
     el('label', { class: 'grupo', for: 'opEstado' }, el('span', { class: 'etq' }, 'Estado'), sE),
@@ -1071,7 +1044,7 @@ async function dibujarCuentas(cs) {
   c.fillText('Envía el comprobante por este chat', ANCHO / 2, yPie);
   return cv;
 }
-const BANCOS = ['Nequi', 'Bancolombia', 'Daviplata', 'Davivienda', 'Banco de Bogotá', 'BBVA', 'Banco de Venezuela', 'Banesco', 'Mercantil', 'Provincial', 'BNC', 'Bancamiga', 'Binance'];
+const BANCOS = ['Nequi', 'Bancolombia', 'Daviplata', 'Davivienda', 'Banco de Bogotá', 'BBVA', 'Banco de Venezuela', 'Banesco', 'Mercantil', 'Provincial', 'BNC', 'Bancamiga', 'BCP', 'Interbank', 'Yape', 'Plin', 'Binance'];
 function editarCuenta(k) {
   const cuerpo = $('ventCuerpo'); cuerpo.textContent = '';
   $('ventTit').textContent = k.id ? 'Editar cuenta' : 'Agregar cuenta';
@@ -1122,43 +1095,26 @@ function llenarTasas() {
   $('bcvFuente').textContent = t.dolarBcv ? (/^Manual/.test(t.dolarBcv.fuente) ? 'A mano' : 'Automático') + (t.dolarBcv.deHoy ? '' : ' · del ' + F.fechaLarga(t.dolarBcv.fecha)) : 'Sin datos';
   $('inDolar').value = t.dolarBcv ? F.formato(t.dolarBcv.valor, 2) : '';
   $('inEuro').value = t.euroBcv ? F.formato(t.euroBcv.valor, 2) : '';
-  $('inUsdtPesos').value = t.usdtPesos ? F.formato(t.usdtPesos.valor, t.usdtPesos.valor % 1 ? 2 : 0) : '';
-  $('inUsdtBs').value = t.usdtBolivares ? F.formato(t.usdtBolivares.valor, 2) : '';
-  $('inDiaria').value = t.tasaDiaria ? F.tasa(t.tasaDiaria.valor) : '';
-  fuenteChip('fPesos', t.usdtPesos); fuenteChip('fBs', t.usdtBolivares);
-  const bl = t.binanceLeido;
-  $('binanceDecia').textContent = bl && (bl.pesos || bl.bolivares) ? 'Binance decía (' + bl.cuando.slice(11) + '): ' + (bl.pesos ? F.formato(bl.pesos, 2) + ' pesos' : '—') + ' · ' + (bl.bolivares ? F.formato(bl.bolivares, 2) + ' bolívares' : '—') + '. Lo que escribes a mano manda.' : 'Lo que escribes a mano manda.';
+  CLAVES.forEach(k => { $('in_' + k).value = t[k] ? F.formato(t[k].valor, t[k].valor % 1 ? 2 : 0) : ''; fuenteChip('f_' + k, t[k]); });
+  const bl = t.binanceLeido, n = bl ? CLAVES.filter(k => bl[k]).length : 0;
+  $('binanceDecia').textContent = n ? 'Última lectura de Binance (' + bl.cuando.slice(11) + '): ' + n + ' de 6 precios. Lo escrito a mano manda.' : '';
   avisosComunes($('avisosTasas'), true);
   vivoTasas();
 }
+function preciosEscritos() { const o = {}; CLAVES.forEach(k => { o[k] = num($('in_' + k).value); }); return o; }
 function vivoTasas() {
-  entendi('inUsdtPesos', 2, rangoCampo('usdtPesos'));
-  entendi('inUsdtBs', 2, rangoCampo('usdtBolivares'));
-  entendi('inDiaria', decTasa, rangoCampo('tasaDiaria'));
+  CLAVES.forEach(k => entendi('in_' + k, 2, rangoCampo(k)));
   entendi('inDolar', 2, rangoCampo('dolarBcv'));
   entendi('inEuro', 2, rangoCampo('euroBcv'));
-  const a = ajustes();
-  const tB = F.tasaBinance(num($('inUsdtPesos').value), num($('inUsdtBs').value));
-  $('tbVivo').textContent = tB > 0 ? F.tasa(tB, 4) : '—';
-  const tD = num($('inDiaria').value);
-  if (tB > 0 && tD > 0) {
-    $('pctVivo').textContent = F.porcentaje(F.margen(tB, tD));
-    $('pctVivo').append(el('span', { style: 'font-size:13px;color:var(--gris);font-weight:500' }, ' · real ' + F.porcentaje(F.margenReal(tB, tD, a.pagoMovil))));
-    $('pctVivo').style.color = F.avisoMargen(tB, tD, a) ? '#ffb3b6' : 'var(--celeste)';
-  } else { $('pctVivo').textContent = '—'; }
-  const s = tB > 0 ? F.tasaSugerida(tB, a) : null;
-  $('sugEtq').textContent = 'Sugerida para ' + F.formato(a.margen * 100, 0) + ' %' + (a.limpio ? ' limpio' : '');
-  $('sugVivo').textContent = s ? F.tasa(s.tasa) : '—';
-  $('btnUsarSug').textContent = s ? 'Usar ' + F.tasa(s.tasa) : 'Usar';
-  $('btnUsarSug').disabled = !s;
-  const otra = tB > 0 ? F.tasaSugerida(tB, Object.assign({}, a, { limpio: !a.limpio })).tasa : null;
-  $('sugNota').textContent = s ? 'Exacta: ' + F.tasa(s.exacta, 4) + ' (redondeo ' + a.redondeoCoVe + '). ' + (a.limpio ? 'Sin' : 'Con') + ' “10 % limpio” sería ' + F.tasa(otra) + '.' : 'Escribe los precios del USDT para ver la sugerida.';
-  const v = tB > 0 ? F.tasaVeCo(tB, a) : null;
-  $('vecoVivo').textContent = v && v.tasa > 0 ? F.tasa(v.tasa) : '—';
-  $('vecoNota').textContent = 'Tasa Binance − ' + F.formato(a.descuentoVeCo, 2) + (v ? ' = ' + F.tasa(v.exacta, 4) + ', redondeo ' + a.redondeoVeCo : '');
+  const a = ajustes(), p = preciosEscritos(), box = $('tasasVivo'); box.textContent = '';
+  Object.keys(F.DIRECCIONES).forEach(k => {
+    const x = F.tasaDe(k, p, a), d = F.DIRECCIONES[k];
+    box.append(el('div', { class: 'item' },
+      el('span', { class: 'd' }, el('span', {}, F.flecha(k)), el('small', {}, (d.haciaVe ? 'resta ' : 'suma ') + F.formato(a[d.pct] * 100, 1).replace(/,0$/, '') + ' %')),
+      el('span', { id: 'tasa_' + k, style: 'font-family:var(--num);font-size:22px;font-weight:700' }, x.ok ? F.formato(x.tasa, x.dec) : '—')));
+  });
 }
-['inUsdtPesos', 'inUsdtBs', 'inDiaria', 'inDolar', 'inEuro'].forEach(id => $(id).addEventListener('input', vivoTasas));
-$('btnUsarSug').addEventListener('click', () => { const tB = F.tasaBinance(num($('inUsdtPesos').value), num($('inUsdtBs').value)); if (tB > 0) { $('inDiaria').value = F.tasa(F.tasaSugerida(tB, ajustes()).tasa); vivoTasas(); } });
+CLAVES.map(k => 'in_' + k).concat(['inDolar', 'inEuro']).forEach(id => $(id).addEventListener('input', vivoTasas));
 $('btnBcvMano').addEventListener('click', () => $('bcvMano').classList.toggle('oculto'));
 
 async function conCarga(boton, fn) {
@@ -1172,10 +1128,7 @@ async function guardarTasas(d) {
 $('btnGuardarTasas').addEventListener('click', () => conCarga($('btnGuardarTasas'), async () => {
   const d = {}, t = (S.datos && S.datos.tasas) || {};
   const cambio = (id, actual, dec) => { const v = num($(id).value); return v > 0 && (!actual || Math.abs(v - actual.valor) > Math.pow(10, -dec - 1)) ? v : null; };
-  const p = cambio('inUsdtPesos', t.usdtPesos, 2), b = cambio('inUsdtBs', t.usdtBolivares, 2), td = num($('inDiaria').value);
-  if (p) d.usdtPesos = p;
-  if (b) d.usdtBolivares = b;
-  if (td > 0) d.tasaDiaria = td;
+  CLAVES.forEach(k => { const v = cambio('in_' + k, t[k], 2); if (v) d[k] = v; });
   if (!$('bcvMano').classList.contains('oculto')) {
     const dl = cambio('inDolar', t.dolarBcv, 2), eu = cambio('inEuro', t.euroBcv, 2);
     if (dl) d.dolarBcv = dl; if (eu) d.euroBcv = eu;
@@ -1189,15 +1142,12 @@ $('btnBcvLeer').addEventListener('click', () => conCarga($('btnBcvLeer'), async 
 
 // ───────── ajustes ─────────
 let logoNuevo; // undefined: sin cambio · '': volver al original · data:...: nuevo
-['aMargen', 'aPm', 'aDesc'].forEach(id => $(id).addEventListener('input', () => entendiAjustes()));
-function entendiAjustes() { entendi('aMargen', 2); entendi('aPm', 2); entendi('aDesc', 2); }
+const AJ = ['pctCoVe', 'pctVeCo', 'pctPeVe', 'pctVePe', 'pagoMovil'];
+AJ.forEach(k => $('a_' + k).addEventListener('input', () => entendiAjustes()));
+function entendiAjustes() { AJ.forEach(k => entendi('a_' + k, 2)); }
 function llenarAjustes() {
   const a = ajustes(), n = negocio();
-  $('aMargen').value = F.formato(a.margen * 100, 2).replace(/,00$/, '');
-  $('aPm').value = F.formato(a.pagoMovil * 100, 2).replace(/0$/, '');
-  $('aLimpio').checked = !!a.limpio;
-  $('aDesc').value = F.formato(a.descuentoVeCo, 2);
-  $('aRedCo').value = a.redondeoCoVe; $('aRedVe').value = a.redondeoVeCo;
+  AJ.forEach(k => { $('a_' + k).value = F.formato(a[k] * 100, 2).replace(/,?0+$/, '') || '0'; });
   $('aBinance').checked = a.binanceAuto !== false;
   $('aNombre').value = n.nombre; $('aFrase').value = n.frase;
   $('ajLogo').src = n.logo || 'logo.png';
@@ -1226,12 +1176,8 @@ $('aLogo').addEventListener('change', async () => {
 });
 $('btnLogoBase').addEventListener('click', () => { logoNuevo = ''; $('ajLogo').src = 'logo.png'; $('btnLogoBase').classList.add('oculto'); });
 $('btnGuardarAjustes').addEventListener('click', () => conCarga($('btnGuardarAjustes'), async () => {
-  const d = {
-    margen: num($('aMargen').value) / 100, pagoMovil: num($('aPm').value) / 100, limpio: $('aLimpio').checked,
-    descuentoVeCo: num($('aDesc').value), redondeoCoVe: $('aRedCo').value, redondeoVeCo: $('aRedVe').value,
-    binanceAuto: $('aBinance').checked, nombre: $('aNombre').value.trim(), frase: $('aFrase').value.trim()
-  };
-  if (!(d.margen >= 0) || !(d.pagoMovil >= 0) || !(d.descuentoVeCo >= 0)) throw new Error('Revisa los números: usa coma para los decimales (ej. 0,3)');
+  const d = { binanceAuto: $('aBinance').checked, nombre: $('aNombre').value.trim(), frase: $('aFrase').value.trim() };
+  AJ.forEach(k => { d[k] = num($('a_' + k).value) / 100; if (!(d[k] >= 0)) throw new Error('Revisa los números: usa coma para los decimales (ej. 7,2)'); });
   let r = await api('guardarAjustes', d);
   if (logoNuevo !== undefined) { const l = await api('guardarLogo', { logo: logoNuevo }); r.negocio = l.negocio; }
   recibir(r); llenarAjustes(); toast('Ajustes guardados.');

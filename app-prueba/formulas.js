@@ -3,14 +3,12 @@
  * Este mismo archivo lo usan la pantalla (index.html), el servidor (Apps Script) y las pruebas (test/).
  * Si cambia una fórmula, se cambia aquí y se corre `cd test && npm test`.
  *
- * Reglas confirmadas por el dueño (ver docs/REGLAS_NEGOCIO.md):
- *  - Tasa Binance (tB) = precio USDT en pesos ÷ precio USDT en bolívares. Se usa completa, sin redondear.
- *  - Colombia → Venezuela: El dueño escribe la tasa diaria (tD). bolívares = pesos ÷ tD; pesos = bolívares × tD.
- *    % ganancia = 1 − tB ÷ tD. Tasa sugerida = tB ÷ (1 − margen)  (o tB × (1 + pago móvil) ÷ (1 − margen) con "10 % limpio").
- *  - Venezuela → Colombia: tasa = tB − descuento (0,30). pesos = bolívares × tasa; bolívares = pesos ÷ tasa.
- *  - Toda tasa que calcula la app se redondea a 2 decimales A FAVOR DEL NEGOCIO: Colombia → Venezuela hacia arriba,
- *    Venezuela → Colombia hacia abajo (configurable). La tarjeta muestra esa tasa y el cálculo usa esa misma tasa.
- *  - Monto en dólares BCV: bolívares = dólares × dólar BCV, y de ahí sigue el cálculo normal.
+ * Reglas confirmadas por el dueño el 03/12/2026 (ver docs/REGLAS_NEGOCIO.md):
+ *  - Toda tasa va en bolívares por 1 peso o por 1 sol.
+ *  - Mercado = precio del USDT en bolívares ÷ precio del USDT en pesos (o soles).
+ *  - Hacia Venezuela: tasa = mercado × (1 − %). Desde Venezuela: tasa = mercado × (1 + %).
+ *  - La cuenta se hace completa y solo se CORTA la tasa final: 4 decimales con Colombia, 2 con Perú.
+ *  - bolívares = pesos|soles × tasa · pesos|soles = bolívares ÷ tasa (en los cuatro sentidos).
  *  - La ganancia SOLO la ve el dueño. Nunca va en la tarjeta ni en el texto del mensaje.
  */
 (function (raiz) {
@@ -86,139 +84,94 @@
   const porcentaje = n => formato(n * 100, 2) + ' %';
 
   const AJUSTES_BASE = {
-    margen: 0.10,            // margen objetivo
-    pagoMovil: 0.003,        // 0,3 % de los bolívares transferidos (lo absorbe el dueño)
-    limpio: false,           // "10 % limpio": la sugerida cubre también el pago móvil
-    descuentoVeCo: 0.30,     // tasa Venezuela → Colombia = tB − descuento
-    redondeoCoVe: 'arriba',  // a favor del negocio
-    redondeoVeCo: 'abajo'    // a favor del negocio
+    pctCoVe: 0.10,    // Colombia → Venezuela: se resta
+    pctVeCo: 0.05,    // Venezuela → Colombia: se suma
+    pctPeVe: 0.072,   // Perú → Venezuela: se resta
+    pctVePe: 0.10,    // Venezuela → Perú: se suma
+    pagoMovil: 0.003  // 0,3 % de los bolívares transferidos; va incluido en el porcentaje (solo afecta la ganancia real)
   };
   function ajustes(a) { return Object.assign({}, AJUSTES_BASE, a || {}); }
 
-  function tasaBinance(usdtPesos, usdtBolivares) {
-    usdtPesos = Number(usdtPesos); usdtBolivares = Number(usdtBolivares);
-    if (!(usdtPesos > 0) || !(usdtBolivares > 0)) return NaN;
-    return usdtPesos / usdtBolivares;
-  }
-
-  /** % de ganancia de Colombia → Venezuela con una tasa diaria: 1 − tB ÷ tD. */
-  function margen(tB, tD) { return 1 - tB / tD; }
-  /** % de ganancia descontando el pago móvil: 1 − tB × (1 + pm) ÷ tD. */
-  function margenReal(tB, tD, pm) { return 1 - tB * (1 + pm) / tD; }
-
-  /** Tasa diaria sugerida para llegar al margen objetivo. Devuelve la exacta y la redondeada (la que se muestra y se usa). */
-  function tasaSugerida(tB, a) {
-    a = ajustes(a);
-    const exacta = (a.limpio ? tB * (1 + a.pagoMovil) : tB) / (1 - a.margen);
-    return { exacta, tasa: redondear(exacta, a.redondeoCoVe, 2) };
-  }
-
-  /** Tasa Venezuela → Colombia: tB − descuento, redondeada a favor del negocio. */
-  function tasaVeCo(tB, a) {
-    a = ajustes(a);
-    const exacta = tB - a.descuentoVeCo;
-    return { exacta, tasa: redondear(exacta, a.redondeoVeCo, 2) };
-  }
-
   /**
-   * Aviso cuando la tasa diaria quedó por debajo del margen objetivo (porque cambió Binance).
-   * Con "10 % limpio" se compara el margen real (descontando el pago móvil).
+   * Los cuatro sentidos. precio / precioBs: qué precio del USDT se usa en cada uno.
+   * (usdtPesos = pesos "Comprar" y usdtBolivares = bolívares "Venta" conservan su nombre de la primera versión.)
    */
-  function avisoMargen(tB, tD, a) {
-    a = ajustes(a);
-    if (!(tB > 0) || !(tD > 0)) return null;
-    const actual = a.limpio ? margenReal(tB, tD, a.pagoMovil) : margen(tB, tD);
-    if (actual + EPS >= a.margen) return null;
-    return { margen: actual, objetivo: a.margen, sugerida: tasaSugerida(tB, a).tasa, limpio: a.limpio };
-  }
-
-  const REFERENCIAS = {
-    usd_bcv: { simbolo: '$', nombre: 'BCV', moneda: 'dolar' },
-    eur_bcv: { simbolo: '€', nombre: 'BCV', moneda: 'euro' },
-    usd_binance: { simbolo: '$', nombre: 'Binance', moneda: 'dolar' }
+  const DIRECCIONES = {
+    'CO-VE': { origen: 'Colombia', destino: 'Venezuela', moneda: 'pesos', haciaVe: true, precio: 'usdtPesos', precioBs: 'usdtBolivares', pct: 'pctCoVe', dec: 4 },
+    'VE-CO': { origen: 'Venezuela', destino: 'Colombia', moneda: 'pesos', haciaVe: false, precio: 'usdtPesosVenta', precioBs: 'usdtBsCompra', pct: 'pctVeCo', dec: 4 },
+    'PE-VE': { origen: 'Perú', destino: 'Venezuela', moneda: 'soles', haciaVe: true, precio: 'usdtSolesCompra', precioBs: 'usdtBolivares', pct: 'pctPeVe', dec: 2 },
+    'VE-PE': { origen: 'Venezuela', destino: 'Perú', moneda: 'soles', haciaVe: false, precio: 'usdtSolesVenta', precioBs: 'usdtBsCompra', pct: 'pctVePe', dec: 2 }
   };
+  /** Los seis precios del USDT: cómo se llaman en pantalla. */
+  const PRECIOS = {
+    usdtPesos: 'el USDT en pesos (Comprar)', usdtPesosVenta: 'el USDT en pesos (Venta)',
+    usdtSolesCompra: 'el USDT en soles (Comprar)', usdtSolesVenta: 'el USDT en soles (Venta)',
+    usdtBolivares: 'el USDT en bolívares (Venta)', usdtBsCompra: 'el USDT en bolívares (Compra)'
+  };
+  const direccion = d => (DIRECCIONES[d] ? d : 'CO-VE');
+  const flecha = d => DIRECCIONES[direccion(d)].origen + ' → ' + DIRECCIONES[direccion(d)].destino;
+  /** Pesos sin decimales, soles con 2. */
+  const local = (n, moneda) => formato(n, moneda === 'soles' ? 2 : 0);
+
+  /** Tasa del día de un sentido. { ok, mercado, exacta, tasa, pct, dec } o { ok:false, falta }. */
+  function tasaDe(dir, precios, a) {
+    a = ajustes(a); precios = precios || {};
+    const d = DIRECCIONES[direccion(dir)], p = Number(precios[d.precio]), b = Number(precios[d.precioBs]);
+    const falta = [[d.precio, p], [d.precioBs, b]].filter(x => !(x[1] > 0)).map(x => PRECIOS[x[0]]);
+    if (falta.length) return { ok: false, falta };
+    const pct = Number(a[d.pct]), mercado = b / p;
+    const exacta = mercado * (d.haciaVe ? 1 - pct : 1 + pct);
+    const t = redondear(exacta, 'abajo', d.dec);
+    if (!(t > 0)) return { ok: false, falta: [] };
+    return { ok: true, mercado, exacta, tasa: t, pct, dec: d.dec };
+  }
 
   /**
    * El cálculo completo de una operación.
-   * p = {
-   *   direccion: 'CO-VE' | 'VE-CO',
-   *   montoEn: 'pesos' | 'bolivares' | 'dolares',   (dolares = dólares al BCV)
-   *   monto: número,
-   *   referencia: 'usd_bcv' | 'eur_bcv' | 'usd_binance',
-   *   tasas: { usdtPesos, usdtBolivares, tasaDiaria, dolarBcv, euroBcv },
-   *   ajustes: {...}
-   * }
-   * Devuelve { ok, error?, pesos, bolivares, tasa, tB, equivalencia, ganancia, gananciaPct, gananciaReal, gananciaRealPct, pagoMovil... }
+   * p = { direccion, montoEn: 'local' | 'bolivares' | 'dolares' (dólares al BCV), monto, tasas: { precios..., dolarBcv }, ajustes }
    */
   function calcular(p) {
     const a = ajustes(p.ajustes), t = p.tasas || {};
     const monto = Number(p.monto);
     if (!(monto > 0)) return { ok: false, error: 'Escribe el monto' };
-    const tB = tasaBinance(t.usdtPesos, t.usdtBolivares);
-    if (!(tB > 0)) return { ok: false, error: 'Faltan los precios del USDT en Tasas' };
+    const dir = direccion(p.direccion), d = DIRECCIONES[dir];
+    const x = tasaDe(dir, t, a);
+    if (!x.ok) return { ok: false, error: x.falta.length ? 'En Tasas falta ' + x.falta.join(' y ') : 'La tasa no es válida: revisa los precios y los porcentajes' };
+    const rLocal = v => redondear(v, 'normal', d.moneda === 'soles' ? 2 : 0);
 
-    let tasaUsada;
-    if (p.direccion === 'VE-CO') {
-      tasaUsada = tasaVeCo(tB, a).tasa;
-      if (!(tasaUsada > 0)) return { ok: false, error: 'La tasa Venezuela → Colombia no es válida: revisa el descuento en Ajustes' };
+    let bs, loc, dolares = null;
+    const montoEn = p.montoEn === 'bolivares' || p.montoEn === 'dolares' ? p.montoEn : 'local';
+    if (montoEn === 'local') {
+      loc = rLocal(monto);
+      bs = r2(loc * x.tasa);
     } else {
-      tasaUsada = Number(t.tasaDiaria);
-      if (!(tasaUsada > 0)) return { ok: false, error: 'Escribe la tasa diaria en Tasas' };
-    }
-
-    let bs, ps, dolares = null;
-    if (p.montoEn === 'pesos') {
-      ps = r0(monto);
-      bs = r2(ps / tasaUsada);
-    } else {
-      if (p.montoEn === 'dolares') {
+      if (montoEn === 'dolares') {
         if (!(t.dolarBcv > 0)) return { ok: false, error: 'Falta el dólar BCV de hoy' };
         dolares = r2(monto);
         bs = r2(dolares * t.dolarBcv);
-      } else {
-        bs = r2(monto);
-      }
-      ps = r0(bs * tasaUsada);
+      } else bs = r2(monto);
+      loc = rLocal(bs / x.tasa);
     }
 
-    // Equivalencia que va en el mensaje (solo cambia la referencia, no el cálculo)
-    const ref = REFERENCIAS[p.referencia] ? p.referencia : 'usd_bcv';
-    const divisor = ref === 'eur_bcv' ? t.euroBcv : ref === 'usd_binance' ? t.usdtBolivares : t.dolarBcv;
-    const equivalencia = divisor > 0
-      ? { referencia: ref, simbolo: REFERENCIAS[ref].simbolo, nombre: REFERENCIAS[ref].nombre, valor: r2(bs / divisor), tasaRef: Number(divisor) }
-      : { referencia: ref, simbolo: REFERENCIAS[ref].simbolo, nombre: REFERENCIAS[ref].nombre, valor: null, tasaRef: null };
-
-    let ganancia, gananciaPct, pagoMovilBs = 0, pagoMovilPesos = 0, gananciaReal, gananciaRealPct;
-    if (p.direccion === 'VE-CO') {
-      // El dueño recibe bolívares, los cambia a USDT y a pesos (bolívares × tB) y entrega bolívares × tasa
-      ganancia = bs * (tB - tasaUsada);
-      gananciaPct = ganancia / (bs * tB);
-      gananciaReal = ganancia; gananciaRealPct = gananciaPct; // aquí no aplica el pago móvil
-    } else {
-      ganancia = ps * (1 - tB / tasaUsada);
-      gananciaPct = margen(tB, tasaUsada);
+    let ganancia, gananciaPct, pagoMovilBs = 0, pagoMovilLocal = 0;
+    const alMercado = bs / x.mercado; // lo que valen esos bolívares en pesos o soles, a precio de Binance
+    if (d.haciaVe) {
+      ganancia = loc - alMercado;
+      gananciaPct = ganancia / loc;
       pagoMovilBs = bs * a.pagoMovil;
-      pagoMovilPesos = pagoMovilBs * tB;
-      gananciaReal = ganancia - pagoMovilPesos;
-      gananciaRealPct = gananciaReal / ps;
+      pagoMovilLocal = pagoMovilBs / x.mercado;
+    } else {
+      ganancia = alMercado - loc;
+      gananciaPct = ganancia / alMercado;
     }
+    const gananciaReal = ganancia - pagoMovilLocal;
 
     return {
-      ok: true,
-      direccion: p.direccion === 'VE-CO' ? 'VE-CO' : 'CO-VE',
-      montoEn: p.montoEn,
-      pesos: ps,
-      bolivares: bs,
-      dolares,
-      tasa: tasaUsada,
-      tB,
-      equivalencia,
-      ganancia: r0(ganancia),
-      gananciaPct,
-      gananciaReal: r0(gananciaReal),
-      gananciaRealPct,
-      pagoMovilBs: r2(pagoMovilBs),
-      pagoMovilPesos: r0(pagoMovilPesos)
+      ok: true, direccion: dir, moneda: d.moneda, montoEn, local: loc, bolivares: bs, dolares,
+      tasa: x.tasa, dec: x.dec, mercado: x.mercado, pct: x.pct,
+      ganancia: rLocal(ganancia), gananciaPct,
+      gananciaReal: rLocal(gananciaReal), gananciaRealPct: gananciaReal / (d.haciaVe ? loc : alMercado),
+      pagoMovilBs: r2(pagoMovilBs), pagoMovilLocal: rLocal(pagoMovilLocal)
     };
   }
 
@@ -232,39 +185,29 @@
   }
 
   /**
-   * Lo que va en la tarjeta del cliente. SOLO datos para el cliente: nunca la ganancia.
-   * La pantalla dibuja exactamente esto; las pruebas revisan que no haya ganancia aquí.
+   * Lo que va en la tarjeta del cliente. SOLO datos para el cliente: nunca la ganancia ni los precios de Binance.
+   * Por decisión del dueño tampoco lleva equivalencia al BCV.
    */
   function tarjeta(r, negocio, fechaIso) {
     negocio = negocio || {};
-    const eq = r.equivalencia || {};
-    const filaRef = eq.referencia === 'usd_binance'
-      ? { etiqueta: 'Tasa Binance', valor: '1 $ = ' + formato(eq.tasaRef, 2) + ' Bs' }
-      : eq.referencia === 'eur_bcv'
-        ? { etiqueta: 'Tasa BCV', valor: '1 € = ' + formato(eq.tasaRef, 2) + ' Bs' }
-        : { etiqueta: 'Tasa BCV', valor: '1 $ = ' + formato(eq.tasaRef, 2) + ' Bs' };
-    const equivale = eq.valor == null ? '—'
-      : (eq.simbolo === '€' ? formato(eq.valor, 2) + ' €' : '$' + formato(eq.valor, 2)) + ' ' + eq.nombre;
-    const P = { valor: pesos(r.pesos), unidad: 'pesos' }, B = { valor: bolivares(r.bolivares), unidad: 'Bs' };
+    const d = DIRECCIONES[direccion(r.direccion)];
+    const L = { valor: local(r.local, d.moneda), unidad: d.moneda }, B = { valor: bolivares(r.bolivares), unidad: 'Bs' };
     let arriba, grande;
-    if (r.direccion === 'VE-CO') {
-      // el cliente entrega bolívares en Venezuela y llegan pesos en Colombia
-      if (r.montoEn === 'pesos') { arriba = { etiqueta: 'Para que lleguen', ...P }; grande = { etiqueta: 'Envías desde Venezuela', ...B }; }
-      else { arriba = { etiqueta: 'Envías desde Venezuela', ...B }; grande = { etiqueta: 'Llegan a Colombia', ...P }; }
+    if (!d.haciaVe) {
+      if (r.montoEn === 'local') { arriba = { etiqueta: 'Para que lleguen', ...L }; grande = { etiqueta: 'Envías desde Venezuela', ...B }; }
+      else { arriba = { etiqueta: 'Envías desde Venezuela', ...B }; grande = { etiqueta: 'Llegan a ' + d.destino, ...L }; }
     } else {
-      if (r.montoEn === 'pesos') { arriba = { etiqueta: 'Envías', ...P }; grande = { etiqueta: 'Se transfieren', ...B }; }
-      else { arriba = { etiqueta: 'Para que lleguen', ...B }; grande = { etiqueta: 'Envías', ...P }; }
+      if (r.montoEn === 'local') { arriba = { etiqueta: 'Envías', ...L }; grande = { etiqueta: 'Se transfieren', ...B }; }
+      else { arriba = { etiqueta: 'Para que lleguen', ...B }; grande = { etiqueta: 'Envías', ...L }; }
     }
-    if (r.montoEn === 'dolares' && r.dolares != null) arriba.nota = '($' + formato(r.dolares, 2) + ' BCV)';
     return {
       nombre: negocio.nombre || 'Soluciones JC',
       frase: negocio.frase || 'Casa de Cambios',
       arriba,
       grande,
       filas: [
-        { etiqueta: 'Tasa del día', valor: tasa(r.tasa) },
-        filaRef,
-        { etiqueta: 'Equivale a', valor: equivale, fuerte: true }
+        { etiqueta: 'Envío', valor: flecha(r.direccion) },
+        { etiqueta: 'Tasa del día', valor: '1 ' + (d.moneda === 'soles' ? 'sol' : 'peso') + ' = ' + formato(r.tasa, d.dec) + ' Bs', fuerte: true }
       ],
       fecha: fechaLarga(fechaIso),
       etiquetaValida: 'Tasa válida para hoy'
@@ -285,29 +228,20 @@
   }
 
   /**
-   * Rangos de sentido común antes de guardar tasas (los usan la pantalla y el servidor).
-   * nuevos / anteriores: { usdtPesos, usdtBolivares, tasaDiaria, dolarBcv, euroBcv } (números; anteriores = último guardado).
-   * Devuelve la lista de avisos; vacía si todo está bien.
+   * Rangos de sentido común antes de guardar (los usan la pantalla y el servidor).
+   * nuevos / anteriores: { los seis precios, dolarBcv, euroBcv }. Devuelve la lista de avisos.
    */
-  const RANGOS = { usdt: 0.30, bcv: 0.20, tasaMin: 0.8, tasaMax: 1.5 };
-  const NOMBRES = { usdtPesos: 'el precio del USDT en pesos', usdtBolivares: 'el precio del USDT en bolívares', dolarBcv: 'el dólar BCV', euroBcv: 'el euro BCV' };
+  const RANGOS = { usdt: 0.30, bcv: 0.20 };
+  const NOMBRES = Object.assign({ dolarBcv: 'el dólar BCV', euroBcv: 'el euro BCV' }, PRECIOS);
   function revisarRangos(nuevos, anteriores) {
     nuevos = nuevos || {}; anteriores = anteriores || {};
     const avisos = [];
-    const cerca = (k, tol) => {
+    Object.keys(NOMBRES).forEach(k => {
       const n = Number(nuevos[k]), a = Number(anteriores[k]);
       if (!(n > 0) || !(a > 0)) return;
-      if (Math.abs(n - a) / a > tol) avisos.push({ campo: k, valor: n, anterior: a,
+      if (Math.abs(n - a) / a > (PRECIOS[k] ? RANGOS.usdt : RANGOS.bcv)) avisos.push({ campo: k, valor: n, anterior: a,
         texto: '¿Seguro? ' + NOMBRES[k][0].toUpperCase() + NOMBRES[k].slice(1) + ' ' + formato(n, 2) + ' es muy distinto al último guardado (' + formato(a, 2) + ').' });
-    };
-    cerca('usdtPesos', RANGOS.usdt); cerca('usdtBolivares', RANGOS.usdt);
-    cerca('dolarBcv', RANGOS.bcv); cerca('euroBcv', RANGOS.bcv);
-    const tD = Number(nuevos.tasaDiaria);
-    if (tD > 0) {
-      const tB = tasaBinance(nuevos.usdtPesos || anteriores.usdtPesos, nuevos.usdtBolivares || anteriores.usdtBolivares);
-      if (tB > 0 && (tD < tB * RANGOS.tasaMin || tD > tB * RANGOS.tasaMax)) avisos.push({ campo: 'tasaDiaria', valor: tD, anterior: Number(anteriores.tasaDiaria) || null,
-        texto: '¿Seguro? La tasa diaria ' + formato(tD, 2) + ' está muy lejos de la tasa Binance (' + formato(tB, 4) + '). Lo normal es entre ' + formato(tB * RANGOS.tasaMin, 2) + ' y ' + formato(tB * RANGOS.tasaMax, 2) + '.' });
-    }
+    });
     return avisos;
   }
 
@@ -325,7 +259,7 @@
   // por eso el nombre y la nota no aceptan números largos.
   const ESTADOS = ['Cotizada', 'Procesada', 'Cancelada'];
   // Por dónde le entró la plata al dueño (sirve para cuadrar la caja). Es solo el medio, nunca el número de cuenta.
-  const FORMAS_PAGO = ['Nequi', 'Bancolombia', 'Daviplata', 'Efectivo', 'Pago móvil', 'Transferencia', 'Binance', 'Otro'];
+  const FORMAS_PAGO = ['Nequi', 'Bancolombia', 'Daviplata', 'Yape', 'Plin', 'Efectivo', 'Pago móvil', 'Transferencia', 'Binance', 'Otro'];
   function tieneNumeroLargo(txt) { return /\d{5,}/.test(String(txt || '').replace(/[\s.\-_/]/g, '')); }
   /** Devuelve { ok, valor } o { ok:false, error }. */
   function revisarCliente(txt) {
@@ -341,37 +275,40 @@
     return { ok: true, valor: v };
   }
   /**
-   * Resumen de un grupo de operaciones: cuántas hay por estado y los totales de las PROCESADAS
-   * (las cotizadas y canceladas no cuentan como plata movida). Clientes ordenados por cuánto mueven.
+   * Resumen de un grupo de operaciones: cuántas hay por estado y los totales de las PROCESADAS.
+   * Pesos y soles se suman por separado (también la ganancia).
    */
   function resumenOperaciones(ops) {
-    const r = { cotizadas: 0, procesadas: 0, canceladas: 0, pesos: 0, bolivares: 0, ganancia: 0, gananciaReal: 0, clientes: [],
-      porDireccion: { 'CO-VE': { operaciones: 0, pesos: 0, bolivares: 0 }, 'VE-CO': { operaciones: 0, pesos: 0, bolivares: 0 } }, porPago: {} };
+    const r = { cotizadas: 0, procesadas: 0, canceladas: 0, pesos: 0, soles: 0, bolivares: 0,
+      ganancia: 0, gananciaReal: 0, gananciaSoles: 0, gananciaRealSoles: 0, clientes: [], porDireccion: {}, porPago: {} };
+    Object.keys(DIRECCIONES).forEach(k => { r.porDireccion[k] = { operaciones: 0, pesos: 0, soles: 0, bolivares: 0 }; });
     const porCliente = {};
     (ops || []).forEach(o => {
       if (o.estado === 'Procesada') {
-        r.procesadas++; r.pesos += Number(o.pesos) || 0; r.bolivares += Number(o.bolivares) || 0;
-        r.ganancia += Number(o.ganancia) || 0; r.gananciaReal += Number(o.gananciaReal) || 0;
+        const dir = direccion(o.direccion), soles = DIRECCIONES[dir].moneda === 'soles';
+        const pes = Number(o.pesos) || 0, sol = Number(o.soles) || 0, bs = Number(o.bolivares) || 0;
+        r.procesadas++; r.pesos += pes; r.soles += sol; r.bolivares += bs;
+        r[soles ? 'gananciaSoles' : 'ganancia'] += Number(o.ganancia) || 0;
+        r[soles ? 'gananciaRealSoles' : 'gananciaReal'] += Number(o.gananciaReal) || 0;
         const c = o.cliente || 'Sin nombre';
-        const x = porCliente[c] || (porCliente[c] = { cliente: c, operaciones: 0, pesos: 0, gananciaReal: 0 });
-        x.operaciones++; x.pesos += Number(o.pesos) || 0; x.gananciaReal += Number(o.gananciaReal) || 0;
-        const d = o.direccion === 'VE-CO' ? 'VE-CO' : 'CO-VE';
-        r.porDireccion[d].operaciones++; r.porDireccion[d].pesos += Number(o.pesos) || 0; r.porDireccion[d].bolivares += Number(o.bolivares) || 0;
+        const x = porCliente[c] || (porCliente[c] = { cliente: c, operaciones: 0, pesos: 0, soles: 0, bolivares: 0 });
+        x.operaciones++; x.pesos += pes; x.soles += sol; x.bolivares += bs;
+        const d = r.porDireccion[dir]; d.operaciones++; d.pesos += pes; d.soles += sol; d.bolivares += bs;
         const fp = o.pago || 'Sin indicar';
         r.porPago[fp] = (r.porPago[fp] || 0) + 1;
       } else if (o.estado === 'Cancelada') r.canceladas++;
       else r.cotizadas++;
     });
-    r.bolivares = r2(r.bolivares);
-    r.clientes = Object.keys(porCliente).map(k => porCliente[k]).sort((a, b) => b.pesos - a.pesos || b.operaciones - a.operaciones);
+    ['bolivares', 'soles', 'gananciaSoles', 'gananciaRealSoles'].forEach(k => { r[k] = r2(r[k]); });
+    r.clientes = Object.keys(porCliente).map(k => porCliente[k]).sort((a, b) => b.bolivares - a.bolivares || b.operaciones - a.operaciones);
     return r;
   }
 
   // ───────── Cuentas del negocio (V4) ─────────
   // Son las cuentas DEL NEGOCIO donde los clientes le pagan al dueño (no datos de clientes).
   // Se mandan en imagen o como texto, porque los clientes siempre las piden de nuevo.
-  const PAISES = ['Colombia', 'Venezuela'];
-  const TIPOS_CUENTA = ['Ahorros', 'Corriente', 'Nequi', 'Daviplata', 'Pago móvil', 'Otro'];
+  const PAISES = ['Colombia', 'Venezuela', 'Perú'];
+  const TIPOS_CUENTA = ['Ahorros', 'Corriente', 'Nequi', 'Daviplata', 'Pago móvil', 'Yape', 'Plin', 'Otro'];
   function revisarCuenta(c) {
     c = c || {};
     const t = v => String(v == null ? '' : v).replace(/\s+/g, ' ').trim();
@@ -404,8 +341,7 @@
 
   const API = {
     redondear, leerNumero, formato, pesos, bolivares, tasa, porcentaje,
-    AJUSTES_BASE, ajustes, tasaBinance, margen, margenReal, tasaSugerida, tasaVeCo, avisoMargen,
-    REFERENCIAS, calcular, fechaLarga, tarjeta, mensajeTexto,
+    AJUSTES_BASE, ajustes, DIRECCIONES, PRECIOS, flecha, local, tasaDe, calcular, fechaLarga, tarjeta, mensajeTexto,
     RANGOS, revisarRangos, GANANCIA_MAX, avisoGanancia,
     ESTADOS, FORMAS_PAGO, revisarCliente, revisarNota, resumenOperaciones,
     PAISES, TIPOS_CUENTA, revisarCuenta, textoCuentas
