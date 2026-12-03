@@ -240,11 +240,14 @@ nav.abajo button[aria-current="page"]{color:var(--celeste);font-weight:700}
       <h1 id="tReg">Registro</h1>
       <button class="ojo" id="btnOjoReg" aria-label="Mostrar ganancia" aria-pressed="false"></button>
     </header>
-    <div class="seg fondo" style="grid-template-columns:repeat(2,minmax(0,1fr))" role="group" aria-label="Periodo" id="segPeriodo">
+    <div class="seg fondo" style="grid-template-columns:repeat(3,minmax(0,1fr))" role="group" aria-label="Periodo" id="segPeriodo">
       <button data-v="hoy">Hoy</button>
-      <button data-v="mes">Este mes</button>
+      <button data-v="semana">Semana</button>
+      <button data-v="mes">Mes</button>
     </div>
+    <section class="caja oculto" id="regGanancias" aria-label="Ganancia por periodo"></section>
     <section class="caja" id="regResumen" aria-live="polite"></section>
+    <section class="caja oculto" id="regDias" aria-label="Día por día"></section>
     <div id="regPendientes"></div>
     <section style="display:flex;flex-direction:column;gap:10px" id="regLista" aria-label="Operaciones"></section>
     <section class="caja oculto" id="regClientes" aria-label="Mejores clientes"></section>
@@ -385,7 +388,7 @@ nav.abajo button[aria-current="page"]{color:var(--celeste);font-weight:700}
 // La dirección del servidor vive en config.js (se puede cambiar desde la página de GitHub sin volver a armar la app)
 const API_URL = window.JC_API || '';
 const ENTORNO = 'PRUEBA';
-const PANTALLA = 11;
+const PANTALLA = 12;
 
 // ───────── utilidades ─────────
 const $ = id => document.getElementById(id);
@@ -880,7 +883,20 @@ function pintarClientes() {
 $('cliente').addEventListener('input', () => { const r = F.revisarCliente($('cliente').value); $('cliente').style.borderColor = r.ok ? '' : '#ff8a8f'; });
 
 let REG = { periodo: leer('periodo', 'hoy'), datos: null };
-function rangoPeriodo() { const h = hoy(); return REG.periodo === 'mes' ? { desde: h.slice(0, 8) + '01', hasta: h } : { desde: h, hasta: h }; }
+function rangoPeriodo() { const h = hoy(); return { desde: REG.periodo === 'mes' ? h.slice(0, 8) + '01' : REG.periodo === 'semana' ? F.lunes(h) : h, hasta: h }; }
+const tituloPeriodo = () => REG.periodo === 'mes' ? 'Este mes' : REG.periodo === 'semana' ? 'Esta semana (desde el lunes)' : 'Hoy, ' + F.fechaLarga(hoy());
+const ganado = r => S.verGanancia ? dosMonedas(r.gananciaReal, r.gananciaRealSoles) : '•••';
+function pintarGanancias(d) {
+  const g = $('regGanancias'), dd = $('regDias'); g.textContent = ''; dd.textContent = '';
+  g.classList.toggle('oculto', !d.periodos);
+  if (d.periodos) g.append(el('div', { class: 'entre' }, el('h2', {}, 'Ganancia real'), el('span', { class: 'nota' }, 'Solo procesadas')),
+    el('div', {}, ...[['hoy', 'Hoy'], ['semana', 'Semana'], ['mes', 'Mes']].map(([k, n]) => { const r = d.periodos[k];
+      return el('div', { class: 'fila-lista', id: 'gan_' + k }, el('span', {}, n + ' · ' + r.procesadas + (r.procesadas === 1 ? ' operación' : ' operaciones')), el('b', {}, ganado(r))); })));
+  const dias = REG.periodo === 'hoy' ? [] : d.dias || [];
+  dd.classList.toggle('oculto', !dias.length);
+  if (dias.length) dd.append(el('h2', {}, 'Día por día'), ...dias.map(r =>
+    el('div', { class: 'fila-lista' }, el('span', {}, F.fechaLarga(r.fecha) + ' · ' + r.procesadas), el('span', {}, ganado(r)))));
+}
 async function abrirRegistro() {
   marcar('segPeriodo', REG.periodo);
   pintarOjoReg();
@@ -905,7 +921,7 @@ function pintarRegistro() {
   const d = REG.datos, r = d.resumen, box = $('regResumen');
   box.textContent = '';
   box.append(
-    el('div', { class: 'entre' }, el('h2', {}, REG.periodo === 'mes' ? 'Este mes' : 'Hoy, ' + F.fechaLarga(hoy())), el('span', { class: 'nota' }, 'Solo procesadas')),
+    el('div', { class: 'entre' }, el('h2', {}, tituloPeriodo()), el('span', { class: 'nota' }, 'Solo procesadas')),
     el('div', { class: 'cifras' },
       cifra('Operaciones', String(r.procesadas)),
       cifra('Total pesos', F.pesos(r.pesos)),
@@ -917,10 +933,11 @@ function pintarRegistro() {
       ...Object.keys(F.DIRECCIONES).filter(k => r.porDireccion[k] && r.porDireccion[k].operaciones).map(k => el('div', { class: 'fila-lista' }, el('span', {}, flecha(k)), el('span', {}, r.porDireccion[k].operaciones + ' · ' + F.bolivares(r.porDireccion[k].bolivares) + ' bolívares'))),
       ...Object.keys(r.porPago).map(k => el('div', { class: 'fila-lista' }, el('span', {}, 'Entró por ' + k), el('span', {}, String(r.porPago[k]))))),
   );
+  pintarGanancias(d);
   $('regPendientes').textContent = '';
   if (r.cotizadas) $('regPendientes').append(el('div', { class: 'aviso gris', role: 'status' }, el('b', {}, r.cotizadas + (r.cotizadas === 1 ? ' cotizada sin cerrar' : ' cotizadas sin cerrar')), el('span', {}, 'Márcalas como procesadas o canceladas cuando el cliente confirme.')));
   const lista = $('regLista'); lista.textContent = '';
-  if (!d.operaciones.length) lista.append(el('div', { class: 'aviso gris' }, el('span', {}, REG.periodo === 'mes' ? 'Todavía no hay operaciones este mes.' : 'Todavía no hay operaciones hoy. Se guardan solas al enviar la tarjeta.')));
+  if (!d.operaciones.length) lista.append(el('div', { class: 'aviso gris' }, el('span', {}, REG.periodo !== 'hoy' ? 'Todavía no hay operaciones en este periodo.' : 'Todavía no hay operaciones hoy. Se guardan solas al enviar la tarjeta.')));
   d.operaciones.forEach(o => lista.append(tarjetaOp(o)));
   const cl = $('regClientes'); cl.textContent = '';
   cl.classList.toggle('oculto', !r.clientes.length);
@@ -928,7 +945,7 @@ function pintarRegistro() {
     el('div', { class: 'fila-lista' }, el('span', {}, c.cliente), el('span', {}, c.operaciones + (c.operaciones === 1 ? ' envío · ' : ' envíos · ') + dosMonedas(c.pesos, c.soles)))));
 }
 function tarjetaOp(o) {
-  const cuando = REG.periodo === 'mes' ? F.fechaLarga(o.fecha).split(', ')[1] + ' ' + o.hora : o.hora;
+  const cuando = REG.periodo !== 'hoy' ? F.fechaLarga(o.fecha).split(', ')[1] + ' ' + o.hora : o.hora;
   const acc = el('div', { class: 'acc' });
   if (o.estado === 'Cotizada') {
     const bP = el('button', { class: 'btn cel' }, 'Procesada'), bC = el('button', { class: 'btn' }, 'Cancelada');
@@ -940,6 +957,7 @@ function tarjetaOp(o) {
   return el('article', { class: 'op' },
     el('div', { class: 'l1' }, el('span', { class: 'cli' + (o.cliente ? '' : ' sin') }, o.cliente || 'Sin nombre'), el('span', { class: 'estado ' + o.estado }, o.estado)),
     el('div', { class: 'det' }, cuando + ' · ' + flecha(o.direccion)),
+    o.cotizado ? el('div', { class: 'det' }, 'Monto corregido · cotizado: ' + o.cotizado) : null,
     el('div', { class: 'det' }, el('b', {}, montoOp(o)), ' ' + monedaDe(o) + ' · ', el('b', {}, F.bolivares(o.bolivares)), ' bolívares · tasa ', el('b', {}, tasaOp(o))),
     (o.pago || o.nota || S.verGanancia) ? el('div', { class: 'det' }, [o.pago ? 'Entró por ' + o.pago : '', o.nota, S.verGanancia ? 'Ganancia real ' + F.local(o.gananciaReal, monedaDe(o)) + ' ' + monedaDe(o) : ''].filter(Boolean).join(' · ')) : null,
     acc);
@@ -951,16 +969,32 @@ function editarOp(o, estadoNuevo) {
   const sP = el('select', { class: 'txt-in', id: 'opPago' }, el('option', { value: '' }, '— Sin indicar —'), ...F.FORMAS_PAGO.map(f => el('option', { value: f }, f))); sP.value = o.pago || '';
   const sE = el('select', { class: 'txt-in', id: 'opEstado' }, ...F.ESTADOS.map(f => el('option', { value: f }, f))); sE.value = estadoNuevo || o.estado;
   const iN = el('input', { class: 'txt-in', id: 'opNota', maxlength: '80', autocomplete: 'off', placeholder: 'Ej.: la de la mamá (sin números de cuenta)' }); iN.value = o.nota;
+  // Corregir el monto: el cliente a veces deposita otra cantidad. Se respeta la tasa cotizada.
+  const puede = S.datos && S.datos.version >= 6 && F.DIRECCIONES[o.direccion] && !o.referencia;
+  const sM = el('select', { class: 'txt-in', id: 'opMontoEn' }, el('option', { value: 'local' }, monedaDe(o) === 'soles' ? 'Soles' : 'Pesos'), el('option', { value: 'bolivares' }, 'Bolívares'));
+  if (!F.DIRECCIONES[o.direccion] || !F.DIRECCIONES[o.direccion].haciaVe) sM.value = 'bolivares';
+  const iM = el('input', { class: 'txt-in', id: 'opMonto', inputmode: 'decimal', autocomplete: 'off', placeholder: 'Déjalo vacío si no cambió' });
+  const vista = el('span', { class: 'nota', id: 'opVista', 'aria-live': 'polite' });
+  const corregido = () => F.corregirMonto({ direccion: o.direccion, tasa: o.tasa, mercado: o.tB }, sM.value, num(iM.value), ajustes());
+  const verCorreccion = () => {
+    if (!iM.value.trim()) { vista.textContent = ''; return; }
+    const r = corregido();
+    vista.textContent = r.ok ? 'Queda: ' + F.local(r.local, r.moneda) + ' ' + r.moneda + ' · ' + F.bolivares(r.bolivares) + ' bolívares (misma tasa)' : r.error;
+  };
+  iM.addEventListener('input', verCorreccion); sM.addEventListener('change', verCorreccion);
   const b = el('button', { class: 'btn prin' }, 'Guardar');
   b.addEventListener('click', () => conCarga(b, async () => {
+    const cambio = {};
+    if (puede && iM.value.trim()) { const r = corregido(); if (!r.ok) throw new Error(r.error); cambio.monto = num(iM.value); cambio.montoEn = sM.value; }
     const c = F.revisarCliente(iC.value), n = F.revisarNota(iN.value);
     if (!c.ok) throw new Error(c.error); if (!n.ok) throw new Error(n.error);
-    await api('cambiarEstado', { id: o.id, estado: sE.value, pago: sP.value, cliente: c.valor, nota: n.valor });
+    await api('cambiarEstado', Object.assign({ id: o.id, estado: sE.value, pago: sP.value, cliente: c.valor, nota: n.valor }, cambio));
     $('velo').classList.add('oculto'); anotarCliente(c.valor); toast('Operación guardada.'); abrirRegistro();
   }));
   cuerpo.append(
     el('div', { class: 'nota' }, flecha(o.direccion) + ' · ' + montoOp(o) + ' ' + monedaDe(o) + ' · ' + F.bolivares(o.bolivares) + ' bolívares · tasa ' + tasaOp(o)),
     el('label', { class: 'grupo', for: 'opCliente' }, el('span', { class: 'etq' }, 'Cliente (nombre o apodo)'), iC),
+    puede ? el('div', { class: 'grupo' }, el('label', { class: 'etq', for: 'opMonto' }, '¿Depositó otra cantidad? Monto real en'), sM, iM, vista) : '',
     el('label', { class: 'grupo', for: 'opPago' }, el('span', { class: 'etq' }, 'Por dónde entró la plata'), sP),
     el('label', { class: 'grupo', for: 'opEstado' }, el('span', { class: 'etq' }, 'Estado'), sE),
     el('label', { class: 'grupo', for: 'opNota' }, el('span', { class: 'etq' }, 'Nota corta (opcional)'), iN),

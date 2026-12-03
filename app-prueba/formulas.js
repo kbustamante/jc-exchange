@@ -304,6 +304,44 @@
     return r;
   }
 
+  /**
+   * Corregir el monto de una operación (el cliente depositó otra cantidad). Se respeta la tasa que se le cotizó
+   * y se recalculan el otro monto y la ganancia con el precio de mercado guardado ese día.
+   */
+  function corregirMonto(op, montoEn, monto, a) {
+    a = ajustes(a);
+    const d = DIRECCIONES[op.direccion], v = Number(monto), tasa = Number(op.tasa), mercado = Number(op.mercado);
+    if (!(v > 0)) return { ok: false, error: 'Escribe el monto que depositó' };
+    if (!d || !(tasa > 0) || !(mercado > 0)) return { ok: false, error: 'Esta operación es antigua y no se puede corregir' };
+    const rLocal = x => redondear(x, 'normal', d.moneda === 'soles' ? 2 : 0);
+    const loc = montoEn === 'bolivares' ? rLocal(r2(v) / tasa) : rLocal(v);
+    const bs = montoEn === 'bolivares' ? r2(v) : r2(loc * tasa);
+    if (!(loc > 0) || !(bs > 0)) return { ok: false, error: 'El monto es muy pequeño' };
+    const alMercado = bs / mercado;
+    const ganancia = d.haciaVe ? loc - alMercado : alMercado - loc;
+    const pm = d.haciaVe ? bs * a.pagoMovil / mercado : 0;
+    return { ok: true, local: loc, bolivares: bs, moneda: d.moneda, ganancia: rLocal(ganancia), gananciaReal: rLocal(ganancia - pm) };
+  }
+
+  /** "2026-12-03" → lunes de esa semana. */
+  function lunes(iso) {
+    const m = String(iso).split('-').map(Number), d = new Date(Date.UTC(m[0], m[1] - 1, m[2]));
+    d.setUTCDate(d.getUTCDate() - (d.getUTCDay() + 6) % 7);
+    return d.toISOString().slice(0, 10);
+  }
+  /** Resumen de hoy, de la semana (lunes a hoy) y del mes (del 1 a hoy). */
+  function resumenPeriodos(ops, hoy) {
+    const desde = { hoy: hoy, semana: lunes(hoy), mes: hoy.slice(0, 8) + '01' }, o = {};
+    Object.keys(desde).forEach(k => { o[k] = resumenOperaciones((ops || []).filter(x => x.fecha >= desde[k] && x.fecha <= hoy)); o[k].desde = desde[k]; });
+    return o;
+  }
+  /** Un resumen por cada día que tenga operaciones procesadas, del más reciente al más antiguo. */
+  function resumenPorDia(ops) {
+    const dias = {};
+    (ops || []).filter(o => o.estado === 'Procesada').forEach(o => { (dias[o.fecha] || (dias[o.fecha] = [])).push(o); });
+    return Object.keys(dias).sort().reverse().map(f => Object.assign({ fecha: f }, resumenOperaciones(dias[f])));
+  }
+
   // ───────── Cuentas del negocio (V4) ─────────
   // Son las cuentas DEL NEGOCIO donde los clientes le pagan al dueño (no datos de clientes).
   // Se mandan en imagen o como texto, porque los clientes siempre las piden de nuevo.
@@ -343,7 +381,7 @@
     redondear, leerNumero, formato, pesos, bolivares, tasa, porcentaje,
     AJUSTES_BASE, ajustes, DIRECCIONES, PRECIOS, flecha, local, tasaDe, calcular, fechaLarga, tarjeta, mensajeTexto,
     RANGOS, revisarRangos, GANANCIA_MAX, avisoGanancia,
-    ESTADOS, FORMAS_PAGO, revisarCliente, revisarNota, resumenOperaciones,
+    ESTADOS, FORMAS_PAGO, revisarCliente, revisarNota, resumenOperaciones, corregirMonto, lunes, resumenPeriodos, resumenPorDia,
     PAISES, TIPOS_CUENTA, revisarCuenta, textoCuentas
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
